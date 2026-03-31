@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Cache Monitor Panel</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 12px;
+      color: #e0e0e0;
+      background: #1a1a2e;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 12px;
+      background: #16213e;
+      border-bottom: 1px solid #0f3460;
+      flex-shrink: 0;
+    }
+    .toolbar button {
+      padding: 4px 10px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid #0f3460;
+      border-radius: 4px;
+      color: #e0e0e0;
+      cursor: pointer;
+      font-size: 11px;
+      font-family: inherit;
+    }
+    .toolbar button:hover { background: rgba(255,255,255,0.15); }
+    .toolbar input {
+      flex: 1;
+      padding: 4px 8px;
+      background: #0a0a1a;
+      border: 1px solid #0f3460;
+      border-radius: 4px;
+      color: #e0e0e0;
+      font-size: 11px;
+      font-family: inherit;
+      outline: none;
+    }
+    .toolbar input:focus { border-color: #e94560; }
+    .stats-bar {
+      display: flex;
+      gap: 16px;
+      padding: 4px 12px;
+      background: #12192e;
+      border-bottom: 1px solid #0f3460;
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+    .stats-bar span { color: #8899aa; }
+    .stats-bar .val { font-weight: 600; }
+    .stats-bar .val.cached { color: #27ae60; }
+    .stats-bar .val.network { color: #3498db; }
+    .stats-bar .val.errors { color: #e94560; }
+
+    .content { display: flex; flex: 1; overflow: hidden; }
+    .request-table { flex: 1; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      position: sticky;
+      top: 0;
+      background: #16213e;
+      padding: 6px 8px;
+      text-align: left;
+      font-size: 11px;
+      color: #8899aa;
+      border-bottom: 1px solid #0f3460;
+      cursor: pointer;
+      user-select: none;
+    }
+    th:hover { color: #e0e0e0; }
+    td {
+      padding: 4px 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+      font-size: 11px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 400px;
+    }
+    tr:hover { background: rgba(255,255,255,0.03); }
+    tr.selected { background: rgba(233,69,96,0.1); }
+    tr.from-cache td:first-child { border-left: 3px solid #27ae60; }
+    tr.from-network td:first-child { border-left: 3px solid #3498db; }
+    tr.has-issues td:first-child { border-left: 3px solid #e07c24; }
+
+    .detail-pane {
+      width: 350px;
+      background: #16213e;
+      border-left: 1px solid #0f3460;
+      overflow-y: auto;
+      padding: 10px;
+      display: none;
+      flex-shrink: 0;
+    }
+    .detail-pane.open { display: block; }
+    .detail-pane h3 {
+      font-size: 13px;
+      color: #e94560;
+      margin-bottom: 8px;
+    }
+    .detail-pane h4 {
+      font-size: 11px;
+      color: #8899aa;
+      margin: 10px 0 4px;
+      text-transform: uppercase;
+    }
+    .detail-row {
+      display: flex;
+      padding: 3px 0;
+      font-size: 11px;
+    }
+    .detail-key {
+      min-width: 110px;
+      color: #8899aa;
+    }
+    .detail-val {
+      color: #e0e0e0;
+      word-break: break-all;
+    }
+    .detail-val.good { color: #27ae60; }
+    .detail-val.warn { color: #e07c24; }
+    .detail-val.bad { color: #e94560; }
+    .issue-badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 10px;
+      margin: 2px 0;
+    }
+    .issue-badge.warning { background: rgba(224,124,36,0.2); color: #e07c24; }
+    .issue-badge.error { background: rgba(233,69,96,0.2); color: #e94560; }
+    .issue-badge.info { background: rgba(52,152,219,0.2); color: #3498db; }
+
+    .badge { padding: 1px 5px; border-radius: 3px; font-size: 10px; font-weight: 600; }
+    .badge-cached { background: rgba(39,174,96,0.2); color: #27ae60; }
+    .badge-network { background: rgba(52,152,219,0.2); color: #3498db; }
+    .status-2xx { color: #27ae60; }
+    .status-3xx { color: #3498db; }
+    .status-4xx { color: #e07c24; }
+    .status-5xx { color: #e94560; }
+
+    /* Help Overlay */
+    #help-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.7);
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .help-panel {
+      background: #1a1a2e;
+      border: 1px solid #0f3460;
+      border-radius: 10px;
+      width: 90%;
+      max-width: 620px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .help-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: #16213e;
+      border-bottom: 1px solid #0f3460;
+    }
+    .help-header h2 {
+      font-size: 14px;
+      color: #e94560;
+    }
+    .help-header button {
+      background: none;
+      border: none;
+      color: #8899aa;
+      font-size: 20px;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+    .help-header button:hover { color: #e0e0e0; }
+    .help-body {
+      padding: 16px;
+      overflow-y: auto;
+      font-size: 12px;
+      line-height: 1.7;
+      color: #bcc;
+    }
+    .help-section {
+      margin-bottom: 16px;
+    }
+    .help-section h3 {
+      color: #e94560;
+      font-size: 13px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid rgba(233,69,96,0.2);
+      padding-bottom: 4px;
+    }
+    .help-section p { margin: 4px 0; }
+    .help-section ul { padding-left: 18px; margin: 4px 0; }
+    .help-section li { margin: 3px 0; }
+    .help-section code {
+      background: rgba(233,69,96,0.12);
+      color: #e94560;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-size: 11px;
+      font-family: 'SF Mono', Monaco, Consolas, monospace;
+    }
+    .help-section strong { color: #e0e0e0; }
+    .help-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 6px 0;
+    }
+    .help-table td {
+      padding: 4px 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      vertical-align: top;
+      font-size: 11px;
+    }
+    .help-table td:first-child {
+      white-space: nowrap;
+      min-width: 90px;
+      color: #e0e0e0;
+    }
+    .help-table td:last-child { color: #8899aa; }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button id="btn-record" title="Toggle Recording">&#9679; REC</button>
+    <button id="btn-clear" title="Clear">&#x1F5D1; Clear</button>
+    <input type="text" id="filter" placeholder="Filter by URL...">
+    <button id="btn-export" title="Export">Export</button>
+    <button id="btn-help" title="Help & Guide">? Help</button>
+    <div style="display:flex;border:1px solid #0f3460;border-radius:4px;overflow:hidden;margin-left:4px">
+      <button class="lang-btn" data-lang="en" style="padding:2px 6px;font-size:10px;font-weight:600;background:rgba(255,255,255,0.04);color:#667;border:none;border-right:1px solid #0f3460;cursor:pointer">EN</button>
+      <button class="lang-btn" data-lang="id" style="padding:2px 6px;font-size:10px;font-weight:600;background:rgba(255,255,255,0.04);color:#667;border:none;cursor:pointer">ID</button>
+    </div>
+  </div>
+  <div class="stats-bar">
+    <span>Total: <span class="val" id="s-total">0</span></span>
+    <span>Cached: <span class="val cached" id="s-cached">0</span></span>
+    <span>Network: <span class="val network" id="s-network">0</span></span>
+    <span>Errors: <span class="val errors" id="s-errors">0</span></span>
+    <span>Hit Rate: <span class="val cached" id="s-ratio">0%</span></span>
+  </div>
+  <div class="content">
+    <div class="request-table">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:50px">Status</th>
+            <th style="width:50px">Type</th>
+            <th>URL</th>
+            <th style="width:70px">Cache</th>
+            <th style="width:180px">Cache-Control</th>
+            <th style="width:50px">Issues</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div id="detail-pane" class="detail-pane"></div>
+  </div>
+
+  <!-- Help Overlay -->
+  <div id="help-overlay" style="display:none">
+    <div class="help-panel">
+      <div class="help-header">
+        <h2>Cache Monitor - Panduan</h2>
+        <button id="btn-close-help">&times;</button>
+      </div>
+      <div class="help-body" id="help-body-content"></div>
+    </div>
+  </div>
+
+  <script src="../i18n/en.js"></script>
+  <script src="../i18n/id.js"></script>
+  <script src="../i18n/i18n.js"></script>
+  <script src="panel.js"></script>
+</body>
+</html>

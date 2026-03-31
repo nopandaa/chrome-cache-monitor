@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cache Monitor</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <h1 data-i18n="appTitle">Cache Monitor</h1>
+      <div class="header-actions">
+        <div class="lang-switcher">
+          <button class="lang-btn" data-lang="en">EN</button>
+          <button class="lang-btn" data-lang="id">ID</button>
+        </div>
+        <button id="btn-toggle-recording" class="btn btn-icon" title="Toggle Recording">
+          <span id="record-icon" class="dot recording"></span>
+        </button>
+        <button id="btn-clear" class="btn btn-icon" title="Clear Log">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+        </button>
+        <button id="btn-export" class="btn btn-icon" title="Export Report">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Tabs -->
+    <nav class="tabs">
+      <button class="tab active" data-tab="overview" data-i18n="tabOverview">Overview</button>
+      <button class="tab" data-tab="requests" data-i18n="tabRequests">Requests</button>
+      <button class="tab" data-tab="storage" data-i18n="tabStorage">Storage</button>
+      <button class="tab" data-tab="tools" data-i18n="tabTools">Tools</button>
+      <button class="tab" data-tab="guide" data-i18n="tabGuide">Guide</button>
+    </nav>
+
+    <!-- Overview Tab -->
+    <div id="tab-overview" class="tab-content active">
+      <div class="stats-grid">
+        <div class="stat-card" data-i18n-tooltip="tooltipTotal">
+          <div class="stat-value" id="stat-total">0</div>
+          <div class="stat-label"><span data-i18n="statTotal">Total</span> <span class="help-icon">?</span></div>
+        </div>
+        <div class="stat-card cached" data-i18n-tooltip="tooltipCached">
+          <div class="stat-value" id="stat-cached">0</div>
+          <div class="stat-label"><span data-i18n="statCached">Cached</span> <span class="help-icon">?</span></div>
+        </div>
+        <div class="stat-card network" data-i18n-tooltip="tooltipNetwork">
+          <div class="stat-value" id="stat-network">0</div>
+          <div class="stat-label"><span data-i18n="statNetwork">Network</span> <span class="help-icon">?</span></div>
+        </div>
+        <div class="stat-card errors" data-i18n-tooltip="tooltipErrors">
+          <div class="stat-value" id="stat-errors">0</div>
+          <div class="stat-label"><span data-i18n="statErrors">Errors</span> <span class="help-icon">?</span></div>
+        </div>
+      </div>
+
+      <div class="cache-ratio-bar" data-i18n-tooltip="tooltipRatio">
+        <div class="ratio-label"><span data-i18n="cacheHitRatio">Cache Hit Ratio</span> <span class="help-icon">?</span></div>
+        <div class="ratio-bar">
+          <div id="ratio-fill" class="ratio-fill" style="width: 0%"></div>
+        </div>
+        <div id="ratio-text" class="ratio-text">0%</div>
+      </div>
+
+      <div class="section">
+        <h3><span data-i18n="issuesFound">Issues Found</span> <span class="help-icon" data-i18n-tooltip="tooltipIssues">?</span></h3>
+        <div id="issues-list" class="issues-list">
+          <div class="empty-state" data-i18n="noIssues">No issues detected yet</div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3><span data-i18n="topUncached">Top Uncached Resources</span> <span class="help-icon" data-i18n-tooltip="tooltipUncached">?</span></h3>
+        <div id="uncached-list" class="resource-list">
+          <div class="empty-state" data-i18n="noData">No data yet</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Requests Tab -->
+    <div id="tab-requests" class="tab-content">
+      <div class="filter-bar">
+        <input type="text" id="filter-url" data-i18n-placeholder="filterUrl" placeholder="Filter by URL..." class="filter-input">
+        <select id="filter-type" class="filter-select">
+          <option value="" data-i18n="allTypes">All Types</option>
+          <option value="xmlhttprequest">XHR</option>
+          <option value="fetch">Fetch</option>
+          <option value="script">Script</option>
+          <option value="stylesheet">CSS</option>
+          <option value="image">Image</option>
+          <option value="font">Font</option>
+          <option value="document">Document</option>
+          <option value="other">Other</option>
+        </select>
+        <select id="filter-cache" class="filter-select">
+          <option value="" data-i18n="all">All</option>
+          <option value="cached" data-i18n="cached">Cached</option>
+          <option value="network" data-i18n="network">Network</option>
+        </select>
+      </div>
+      <div id="request-list" class="request-list">
+        <div class="empty-state" data-i18n="noRequests">No requests captured yet</div>
+      </div>
+    </div>
+
+    <!-- Storage Tab -->
+    <div id="tab-storage" class="tab-content">
+      <div class="section">
+        <h3><span data-i18n="storageUsage">Storage Usage</span> <span class="help-icon" data-i18n-tooltip="tooltipStorageUsage">?</span></h3>
+        <div id="storage-info" class="storage-info">
+          <div class="storage-item">
+            <span class="storage-label" data-i18n="storageLoading">Loading...</span>
+          </div>
+        </div>
+      </div>
+      <div class="section">
+        <h3><span data-i18n="cacheStorageEntries">Cache Storage Entries</span> <span class="help-icon" data-i18n-tooltip="tooltipCacheEntries">?</span></h3>
+        <div id="cache-storage-list" class="cache-storage-list">
+          <div class="empty-state" data-i18n="noCacheEntries">No Cache Storage entries found</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tools Tab -->
+    <div id="tab-tools" class="tab-content">
+      <div class="section">
+        <h3 data-i18n="cacheManagement">Cache Management</h3>
+        <div class="tools-grid">
+          <div class="tool-item">
+            <button id="btn-clear-browser-cache" class="btn btn-danger btn-full" data-i18n="clearBrowserCache">Clear Browser Cache</button>
+            <span class="tool-desc" data-i18n="clearBrowserCacheDesc"></span>
+          </div>
+          <div class="tool-item">
+            <button id="btn-clear-site-data" class="btn btn-warning btn-full" data-i18n="clearSiteData">Clear Site Data (Current Tab)</button>
+            <span class="tool-desc" data-i18n="clearSiteDataDesc"></span>
+          </div>
+          <div class="tool-item">
+            <button id="btn-unregister-sw" class="btn btn-warning btn-full" data-i18n="unregisterSW">Unregister Service Workers</button>
+            <span class="tool-desc" data-i18n="unregisterSWDesc"></span>
+          </div>
+        </div>
+      </div>
+      <div class="section">
+        <h3 data-i18n="diagnostics">Diagnostics</h3>
+        <div class="tools-grid">
+          <div class="tool-item">
+            <button id="btn-check-sw" class="btn btn-primary btn-full" data-i18n="checkSW">Check Service Workers</button>
+            <span class="tool-desc" data-i18n="checkSWDesc"></span>
+          </div>
+          <div class="tool-item">
+            <button id="btn-hard-reload" class="btn btn-primary btn-full" data-i18n="hardReload">Hard Reload (Bypass Cache)</button>
+            <span class="tool-desc" data-i18n="hardReloadDesc"></span>
+          </div>
+        </div>
+      </div>
+      <div id="tool-output" class="tool-output" style="display:none">
+        <pre id="tool-output-text"></pre>
+      </div>
+    </div>
+
+    <!-- Guide Tab -->
+    <div id="tab-guide" class="tab-content">
+      <div class="guide-content">
+        <div class="guide-section">
+          <div class="guide-header" data-section="how-to-use">
+            <span class="guide-arrow">&#9654;</span>
+            <h3 data-i18n="guideHowToUseTitle"></h3>
+          </div>
+          <div class="guide-body"><div class="guide-text" data-i18n-html="guideHowToUse"></div></div>
+        </div>
+        <div class="guide-section">
+          <div class="guide-header" data-section="reading-overview">
+            <span class="guide-arrow">&#9654;</span>
+            <h3 data-i18n="guideReadingOverviewTitle"></h3>
+          </div>
+          <div class="guide-body"><div class="guide-text" data-i18n-html="guideReadingOverview"></div></div>
+        </div>
+        <div class="guide-section">
+          <div class="guide-header" data-section="reading-requests">
+            <span class="guide-arrow">&#9654;</span>
+            <h3 data-i18n="guideReadingRequestsTitle"></h3>
+          </div>
+          <div class="guide-body"><div class="guide-text" data-i18n-html="guideReadingRequests"></div></div>
+        </div>
+        <div class="guide-section">
+          <div class="guide-header" data-section="cache-headers">
+            <span class="guide-arrow">&#9654;</span>
+            <h3 data-i18n="guideCacheHeadersTitle"></h3>
+          </div>
+          <div class="guide-body"><div class="guide-text" data-i18n-html="guideCacheHeaders"></div></div>
+        </div>
+        <div class="guide-section">
+          <div class="guide-header" data-section="what-is-cache">
+            <span class="guide-arrow">&#9654;</span>
+            <h3 data-i18n="guideWhatIsCacheTitle"></h3>
+          </div>
+          <div class="guide-body"><div class="guide-text" data-i18n-html="guideWhatIsCache"></div></div>
+        </div>
+        <div class="guide-section">
+          <div class="guide-header" data-section="troubleshooting">
+            <span class="guide-arrow">&#9654;</span>
+            <h3 data-i18n="guideTroubleshootingTitle"></h3>
+          </div>
+          <div class="guide-body"><div class="guide-text" data-i18n-html="guideTroubleshooting"></div></div>
+        </div>
+        <div class="guide-section">
+          <div class="guide-header" data-section="glossary">
+            <span class="guide-arrow">&#9654;</span>
+            <h3 data-i18n="guideGlossaryTitle"></h3>
+          </div>
+          <div class="guide-body"><div class="guide-text" data-i18n-html="guideGlossary"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Request Detail Modal -->
+    <div id="request-detail" class="modal" style="display:none">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3 data-i18n="requestDetails">Request Details</h3>
+          <button id="btn-close-detail" class="btn btn-icon">&times;</button>
+        </div>
+        <div id="detail-body" class="modal-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../i18n/en.js"></script>
+  <script src="../i18n/id.js"></script>
+  <script src="../i18n/i18n.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
